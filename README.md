@@ -2,6 +2,17 @@
 
 An autonomous agent-to-agent conversation runtime and local Web Observer UI for local Ollama models (pre-configured for **`ornith:9b`** and **`gemma4:e4b`**), built for **full model freedom with zero user instructions**.
 
+## Prerequisites
+
+Developed and tested on the following local configuration:
+
+- **Platform:** Microsoft Windows 11 Pro (64-bit)
+- **Processor:** Intel Core Ultra 9 185H (16 cores, 22 threads) with Intel Arc Graphics
+- **RAM:** 32 GB
+- **Storage:** 2 TB NVMe SSD (`CT2000P310SSD8`, ~1.86 TB usable)
+- **Python:** Python 3.11+ (tested with Python 3.14.3)
+- **Ollama:** Local [Ollama](https://ollama.com/) runtime (tested with `0.40.21`) with the configured models pulled (`ornith:9b`, `gemma4:e4b`)
+
 ## Key Properties
 - **Zero User Instructions:** No persona prompts, topics, or hidden framework templates. Explicitly sends an empty system message (`""`) when `override_system` is enabled so `ornith:9b`'s baked-in coding-assistant prompt is neutralized.
 - **Pure Unseeded Kickoff:** Turn 0 starts from an empty unseeded trigger (or optional raw `/api/generate` continuation) with random first speaker selection.
@@ -13,6 +24,26 @@ An autonomous agent-to-agent conversation runtime and local Web Observer UI for 
 ## Gui View
 
 ![Gui View](gallery/gui_talk.png)
+
+## Setup (`.venv` & `pyproject.toml`)
+
+Create a local Python virtual environment and install `llmTalk` along with all dependencies declared in `pyproject.toml`:
+
+```powershell
+# 1. Create the virtual environment
+python -m venv .venv
+
+# 2. Upgrade pip (recommended)
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+
+# 3. Install the package and runtime dependencies from pyproject.toml
+.\.venv\Scripts\pip.exe install -e .
+
+# Or install with development & test dependencies (pytest, pytest-asyncio)
+.\.venv\Scripts\pip.exe install -e ".[dev]"
+```
+
+This installs the `llmtalk` console entry point defined in `pyproject.toml` at `.\.venv\Scripts\llmtalk.exe`.
 
 ## Quick Start
 
