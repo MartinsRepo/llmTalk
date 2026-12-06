@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>llmTalk — Autonomous Agent Observatory</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">◈</span>
+        <div>
+          <h1>llmTalk</h1>
+          <span class="subtitle">Zero-Instruction Autonomous Agent Observatory</span>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div id="ollama-pill" class="pill pill-muted" title="Local Ollama status and RAM usage">
+          <span class="dot"></span>
+          <span id="ollama-pill-text">Checking Ollama…</span>
+        </div>
+        <div id="session-pill" class="pill pill-idle">
+          <span class="dot"></span>
+          <span id="session-pill-text">IDLE</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="segmented" role="group" aria-label="View layout">
+          <button id="view-stream-btn" class="seg-btn active" type="button">Stream</button>
+          <button id="view-split-btn" class="seg-btn" type="button">Split</button>
+        </div>
+        <label class="toggle-chip" title="Expand or collapse private thinking blocks globally">
+          <input id="toggle-thoughts" type="checkbox" checked />
+          <span>Thoughts</span>
+        </label>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Left Sidebar: Controls, Config, Past Sessions -->
+      <aside class="sidebar">
+        <!-- Transport Controls -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Observer Controls</h2>
+            <span class="badge-readonly">Read-Only</span>
+          </div>
+          <p class="hint">
+            No user prompts are sent. Both models interact freely with neutralized system prompts.
+          </p>
+          <div class="btn-grid">
+            <button id="btn-start" class="btn btn-primary" type="button">▶ Start New</button>
+            <button id="btn-pause" class="btn btn-secondary" type="button" disabled>⏸ Pause</button>
+            <button id="btn-step" class="btn btn-secondary" type="button" disabled>⏭ Step 1</button>
+            <button id="btn-stop" class="btn btn-danger" type="button" disabled>⏹ Stop</button>
+          </div>
+        </section>
+
+        <!-- Configuration -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Session Setup</h2>
+          </div>
+
+          <div class="field">
+            <label for="cfg-model-a">
+              <span class="swatch" style="background:#38bdf8"></span> Agent A
+            </label>
+            <select id="cfg-model-a"></select>
+          </div>
+
+          <div class="field">
+            <label for="cfg-model-b">
+              <span class="swatch" style="background:#a78bfa"></span> Agent B
+            </label>
+            <select id="cfg-model-b"></select>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="cfg-starter">First Speaker</label>
+              <select id="cfg-starter">
+                <option value="random" selected>Random</option>
+                <option value="agent_a">Agent A</option>
+                <option value="agent_b">Agent B</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfg-max-turns">Max Turns</label>
+              <input id="cfg-max-turns" type="number" min="1" placeholder="Unlimited" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="cfg-language">Output Language</label>
+            <select id="cfg-language">
+              <option value="free" selected>Free (Unconstrained)</option>
+              <option value="en">English</option>
+              <option value="de">Deutsch (German)</option>
+            </select>
+            <span class="field-note" id="language-note">
+              No language constraint — empty system message.
+            </span>
+          </div>
+
+          <div class="field">
+            <label for="cfg-seed-preset">Opening Impulse (Optional, Turn 0)</label>
+            <select id="cfg-seed-preset">
+              <option value="none" selected>None (Pure Unseeded Freedom)</option>
+              <option value="consciousness">Philosophy: LLM Consciousness</option>
+              <option value="custom">Custom Opening Impulse…</option>
+            </select>
+            <textarea
+              id="cfg-initial-seed"
+              class="seed-textarea hidden"
+              rows="4"
+              placeholder="Leave empty for 100% pure unseeded generation…"
+            ></textarea>
+            <span class="field-note" id="seed-note">
+              Zero words from you — Turn 0 starts completely unseeded.
+            </span>
+          </div>
+
+          <div class="field">
+            <label for="cfg-kickoff">Turn-0 Kickoff</label>
+            <select id="cfg-kickoff">
+              <option value="pure_unseeded" selected>Pure Unseeded (Zero Words)</option>
+              <option value="raw_continuation">Raw Continuation (/api/generate)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="cfg-agency">Agency Mode</label>
+            <select id="cfg-agency">
+              <option value="pure" selected>Pure Free Text (Zero Tools)</option>
+              <option value="voluntary">Voluntary Agency (Silence / End / Notes)</option>
+            </select>
+            <span class="field-note" id="agency-note">
+              Zero tools or hints. Pure open-ended text conversation.
+            </span>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="cfg-memory">Memory Mode</label>
+              <select id="cfg-memory">
+                <option value="warm" selected>Warm (Faster, 32GB)</option>
+                <option value="swap">Swap (Low RAM)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfg-ctx">Context (num_ctx)</label>
+              <select id="cfg-ctx">
+                <option value="4096">4,096</option>
+                <option value="8192" selected>8,192</option>
+                <option value="16384">16,384</option>
+                <option value="32768">32,768</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="checkbox-stack">
+            <label class="check-row">
+              <input id="cfg-think" type="checkbox" checked />
+              <span>Enable native private thinking</span>
+            </label>
+            <label class="check-row">
+              <input id="cfg-override-sys" type="checkbox" checked />
+              <span>Neutralize built-in Modelfile prompts</span>
+            </label>
+            <label class="check-row">
+              <input id="cfg-loop-detect" type="checkbox" checked />
+              <span>Detect high repetition (alert only)</span>
+            </label>
+            <label class="check-row indent">
+              <input id="cfg-pause-loop" type="checkbox" />
+              <span>Auto-pause on repetition</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Saved Sessions -->
+        <section class="panel sessions-panel">
+          <div class="panel-header">
+            <h2>Saved Sessions</h2>
+            <button id="btn-refresh-sessions" class="icon-btn" type="button" title="Refresh list">↻</button>
+          </div>
+          <div id="sessions-list" class="sessions-list">
+            <div class="empty-small">No saved sessions yet.</div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Main Observation Stage -->
+      <main class="stage">
+        <!-- Replay Banner (hidden in live mode) -->
+        <div id="replay-banner" class="replay-banner hidden">
+          <div>
+            <strong>Viewing archived session:</strong>
+            <span id="replay-session-id"></span>
+          </div>
+          <div class="replay-actions">
+            <a id="replay-download-md" class="btn btn-secondary btn-sm" href="#" download>⬇ Markdown</a>
+            <button id="btn-return-live" class="btn btn-primary btn-sm" type="button">Return to Live</button>
+          </div>
+        </div>
+
+        <!-- Warning / Error Toast Area -->
+        <div id="alerts-area" class="alerts-area"></div>
+
+        <!-- Split-Pane Column Headers (visible in split mode) -->
+        <div id="split-headers" class="split-headers hidden">
+          <div class="split-col-head" id="split-head-a">
+            <span class="swatch" style="background:#38bdf8"></span>
+            <span class="split-head-title">Ornith 9B</span>
+            <span class="model-tag">ornith:9b</span>
+          </div>
+          <div class="split-col-head" id="split-head-b">
+            <span class="swatch" style="background:#a78bfa"></span>
+            <span class="split-head-title">Gemma 4 E4B</span>
+            <span class="model-tag">gemma4:e4b</span>
+          </div>
+        </div>
+
+        <!-- Conversation Feed -->
+        <div id="feed" class="feed mode-stream">
+          <div id="empty-state" class="empty-state">
+            <div class="empty-icon">◈</div>
+            <h3>Ready to Observe</h3>
+            <p>
+              Press <strong>Start New</strong> to let <code>ornith:9b</code> and <code>gemma4:e4b</code>
+              initiate an unguided conversation from pure unseeded generation.
+            </p>
+            <div class="empty-pills">
+              <span>Zero user instructions</span>
+              <span>Isolated private thoughts</span>
+              <span>Inspectable raw wire payloads</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Telemetry Footer -->
+        <footer class="statusbar">
+          <div class="status-left">
+            <span id="phase-indicator" class="phase-dot"></span>
+            <span id="phase-text">Idle — waiting to start</span>
+            <span id="phase-timer" class="mono muted"></span>
+          </div>
+          <div class="status-right">
+            <span id="stat-turns">0 turns</span>
+            <span class="sep">·</span>
+            <span id="stat-tokens">0 tokens</span>
+            <span class="sep">·</span>
+            <a id="live-download-md" class="link-subtle hidden" href="#" download>Export .md</a>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Wire Payload Inspector Modal -->
+  <div id="wire-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="wire-modal-title">
+    <div class="modal-backdrop" id="wire-modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="wire-modal-title">Exact Wire Payload</h3>
+          <p class="modal-subtitle">
+            Exact <code>messages</code> array transmitted to Ollama for this turn — verifying zero hidden instructions.
+          </p>
+        </div>
+        <button id="wire-modal-close" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <pre id="wire-modal-body" class="wire-code"></pre>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# llmTalk — Zero-Instruction Autonomous Agent Observatory
+
+An autonomous agent-to-agent conversation runtime and local Web Observer UI for local Ollama models (pre-configured for **`ornith:9b`** and **`gemma4:e4b`**), built for **full model freedom with zero user instructions**.
+
+## Key Properties
+- **Zero User Instructions:** No persona prompts, topics, or hidden framework templates. Explicitly sends an empty system message (`""`) when `override_system` is enabled so `ornith:9b`'s baked-in coding-assistant prompt is neutralized.
+- **Pure Unseeded Kickoff:** Turn 0 starts from an empty unseeded trigger (or optional raw `/api/generate` continuation) with random first speaker selection.
+- **Private Thinking Isolation:** Both `ornith:9b` and `gemma4:e4b` stream separate `thinking` and `content` tokens. Internal reasoning stays strictly private to each agent and is never shared with the other model — while remaining inspectable in collapsible drawers in the UI.
+- **Optional Voluntary Agency Mode:** Toggleable non-directive agency tools (`stay_silent`, `end_conversation`, `write_private_note`) so agents can choose silence, take private notes, or end the dialogue on their own.
+- **32 GB Unified RAM Aware:** Supports `Warm` (`keep_alive="15m"`, avoids ~12s reload per turn) and `Swap` (`keep_alive=0`, minimal RAM footprint), live `/api/ps` RAM telemetry, and configurable `num_ctx`.
+- **100% Wire Transparency:** Every session is saved to `sessions/<id>/` (`events.jsonl`, `transcript.md`, `meta.json`), and every turn has a **Wire** button in the Web UI showing the exact JSON messages sent to Ollama.
+
+## Quick Start
+
+```powershell
+# Launch the local Web Observer UI at http://127.0.0.1:8765
+.\.venv\Scripts\llmtalk.exe web --open
+
+# Check Ollama connectivity and installed models
+.\.venv\Scripts\llmtalk.exe check
+
+# Run headless in the terminal
+.\.venv\Scripts\llmtalk.exe run --max-turns 6
+```
+
+## Running Tests
+
+```powershell
+.\.venv\Scripts\pytest.exe
+```

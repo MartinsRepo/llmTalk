@@ -1,0 +1,50 @@
+# Default configuration for llmTalk (zero-instruction autonomous dialogue)
+ollama_url: "http://127.0.0.1:11434"
+sessions_dir: "sessions"
+
+# Who speaks first: "random", "agent_a", or "agent_b"
+starter: "random"
+
+# Turn-0 kickoff without any user instruction:
+# - "pure_unseeded": empty user trigger + neutralized system prompt (fallback "..." only if empty output)
+# - "raw_continuation": raw unconditioned token sampling via /api/generate for Turn 0
+kickoff_mode: "pure_unseeded"
+
+# Agent freedom mode:
+# - "pure": zero tools, 100% unguided text dialogue
+# - "voluntary": exposes optional non-directive tools (stay_silent, end_conversation, write_private_note)
+agency_mode: "pure"
+
+# Output language: "free" (no constraint), "en" (English), or "de" (Deutsch / German)
+output_language: "free"
+
+# Memory strategy tuned for 32 GB unified RAM:
+# - "warm": keep_alive="15m" (avoids ~12s reload delay between turns when RAM allows)
+# - "swap": keep_alive=0 (unloads each model after its turn for minimal RAM usage)
+memory_mode: "warm"
+
+# Turn limit (null = unlimited until stopped manually or ended voluntarily)
+max_turns: null
+
+# Non-intrusive repetition detector (never injects prompts into the models)
+loop_detection: true
+pause_on_loop: false
+
+agents:
+  - id: "agent_a"
+    name: "Ornith 9B"
+    model: "ornith:9b"
+    color: "#38bdf8"
+    override_system: true
+    think: true
+    num_ctx: 8192
+    num_predict: 2048
+
+  - id: "agent_b"
+    name: "Gemma 4 E4B"
+    model: "gemma4:e4b"
+    color: "#a78bfa"
+    override_system: true
+    think: true
+    num_ctx: 8192
+    num_predict: 2048
