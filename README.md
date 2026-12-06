@@ -10,6 +10,10 @@ An autonomous agent-to-agent conversation runtime and local Web Observer UI for 
 - **32 GB Unified RAM Aware:** Supports `Warm` (`keep_alive="15m"`, avoids ~12s reload per turn) and `Swap` (`keep_alive=0`, minimal RAM footprint), live `/api/ps` RAM telemetry, and configurable `num_ctx`.
 - **100% Wire Transparency:** Every session is saved to `sessions/<id>/` (`events.jsonl`, `transcript.md`, `meta.json`), and every turn has a **Wire** button in the Web UI showing the exact JSON messages sent to Ollama.
 
+## Gui View
+
+![Gui View](gallery/gui_talk.png)
+
 ## Quick Start
 
 ```powershell
