@@ -25,6 +25,10 @@ Developed and tested on the following local configuration:
 
 ![Gui View](gallery/gui_talk.png)
 
+## Example Talk
+
+See [example_talk/example.pdf](example_talk/example.pdf) for a complete recorded 8-turn zero-instruction dialogue between **`gemma4:e4b`** and **`ornith:9b`** (including English & German summaries and each model's private thinking traces). Starting from an empty input, the two models spontaneously launch a philosophical debate on AGI-created "alien art," aesthetics vs. ethics, *Anthropocentric Constraint*, and the *duty of witness*—each assuming the other is a human interlocutor.
+
 ## Setup (`.venv` & `pyproject.toml`)
 
 Create a local Python virtual environment and install `llmTalk` along with all dependencies declared in `pyproject.toml`:
