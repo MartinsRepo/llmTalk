@@ -3,7 +3,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from llm_talk.config import LANGUAGE_SYSTEM_DIRECTIVES, AgentConfig, OutputLanguage
+from llm_talk.config import (
+    LANGUAGE_SYSTEM_DIRECTIVES,
+    AgentConfig,
+    OutputLanguage,
+    PeerAwareness,
+    build_peer_awareness_directive,
+)
 
 
 class AutonomousAgent:
@@ -14,16 +20,24 @@ class AutonomousAgent:
     - Self utterances are stored as role="assistant".
     - Other agents' utterances are stored as role="user".
     - Private `thinking` traces from any agent are NEVER shared across agents.
-    - When `override_system=True` (and `output_language="free"`), sends an explicit
-      empty system message ("") so baked-in Modelfile prompts (like ornith:9b's
-      coding assistant prompt) are neutralized without injecting any user instructions.
-    - When `output_language` is `"en"` or `"de"`, sends only a minimal language-only
-      system message without any topic, persona, or behavioral steering.
+    - When `override_system=True` (with `output_language="free"` and `peer_awareness="blind"`),
+      sends an explicit empty system message ("") so baked-in Modelfile prompts (like
+      ornith:9b's coding assistant prompt) are neutralized without injecting any user instructions.
+    - When `output_language` is `"en"` or `"de"`, or `peer_awareness` is enabled, sends only
+      minimal factual/language system notes without any topic, persona, or behavioral steering.
     """
 
-    def __init__(self, config: AgentConfig, output_language: OutputLanguage = "free") -> None:
+    def __init__(
+        self,
+        config: AgentConfig,
+        output_language: OutputLanguage = "free",
+        peer_awareness: PeerAwareness = "blind",
+        peers: list[AgentConfig] | None = None,
+    ) -> None:
         self.config = config
         self.output_language: OutputLanguage = output_language
+        self.peer_awareness: PeerAwareness = peer_awareness
+        self.peers: list[AgentConfig] = list(peers or [])
         self._history: list[dict[str, Any]] = []
         self._private_notes: list[str] = []
 
@@ -126,11 +140,23 @@ class AutonomousAgent:
         Contains zero hidden instructions or personas.
         """
         messages: list[dict[str, Any]] = []
+        system_parts: list[str] = []
+        awareness_note = build_peer_awareness_directive(
+            self.peer_awareness,
+            self.config,
+            self.peers,
+            output_language=self.output_language,
+        )
+        if awareness_note:
+            system_parts.append(awareness_note)
         if self.output_language in LANGUAGE_SYSTEM_DIRECTIVES:
+            system_parts.append(LANGUAGE_SYSTEM_DIRECTIVES[self.output_language])
+
+        if system_parts:
             messages.append(
                 {
                     "role": "system",
-                    "content": LANGUAGE_SYSTEM_DIRECTIVES[self.output_language],
+                    "content": " ".join(system_parts),
                 }
             )
         elif self.config.override_system:

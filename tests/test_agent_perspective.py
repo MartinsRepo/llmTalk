@@ -74,3 +74,53 @@ def test_output_language_german_and_english():
         {"role": "user", "content": ""},
     ]
 
+
+def test_peer_awareness_ai_peer_and_named_peer():
+    cfg_a = AgentConfig(id="a", name="Ornith 9B", model="ornith:9b")
+    cfg_b = AgentConfig(id="b", name="Gemma 4 E4B", model="gemma4:e4b")
+
+    ai_agent = AutonomousAgent(cfg_a, peer_awareness="ai_peer", peers=[cfg_b])
+    assert ai_agent.build_wire_messages(kickoff_trigger="") == [
+        {
+            "role": "system",
+            "content": "You are conversing with another AI language model, not a human.",
+        },
+        {"role": "user", "content": ""},
+    ]
+
+    named_en = AutonomousAgent(
+        cfg_a,
+        output_language="en",
+        peer_awareness="named_peer",
+        peers=[cfg_b],
+    )
+    assert named_en.build_wire_messages(kickoff_trigger="") == [
+        {
+            "role": "system",
+            "content": (
+                "You are Ornith 9B (ornith:9b), conversing with another AI language model: "
+                "Gemma 4 E4B (gemma4:e4b), not a human. Respond only in English."
+            ),
+        },
+        {"role": "user", "content": ""},
+    ]
+
+    named_de = AutonomousAgent(
+        cfg_b,
+        output_language="de",
+        peer_awareness="named_peer",
+        peers=[cfg_a],
+    )
+    assert named_de.build_wire_messages(kickoff_trigger="") == [
+        {
+            "role": "system",
+            "content": (
+                "Du bist Gemma 4 E4B (gemma4:e4b) und unterhältst dich mit einem anderen "
+                "KI-Sprachmodell: Ornith 9B (ornith:9b), nicht mit einem Menschen. "
+                "Antworte ausschließlich auf Deutsch."
+            ),
+        },
+        {"role": "user", "content": ""},
+    ]
+
+

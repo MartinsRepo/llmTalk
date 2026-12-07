@@ -137,6 +137,12 @@ def main() -> None:
     run_p.add_argument("--memory", choices=["warm", "swap"], default=None)
     run_p.add_argument("--kickoff", choices=["pure_unseeded", "raw_continuation"], default=None)
     run_p.add_argument("--language", choices=["free", "en", "de"], default=None)
+    run_p.add_argument(
+        "--peer-awareness",
+        choices=["blind", "ai_peer", "named_peer"],
+        default=None,
+        help="Whether agents are told they are talking to another AI model",
+    )
     run_p.add_argument("--seed", type=str, default=None, help="Optional Turn-0 opening seed")
     run_p.add_argument("--no-thinking", action="store_true", help="Hide private thinking output")
 
@@ -158,6 +164,8 @@ def main() -> None:
             config.kickoff_mode = args.kickoff
         if args.language is not None:
             config.output_language = args.language
+        if args.peer_awareness is not None:
+            config.peer_awareness = args.peer_awareness
         if args.seed is not None:
             config.initial_seed = args.seed
         sys.exit(asyncio.run(_cmd_run(config, show_thinking=not args.no_thinking)))

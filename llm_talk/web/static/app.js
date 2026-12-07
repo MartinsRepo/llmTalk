@@ -89,6 +89,7 @@
     selA.value = names.includes(prevA) ? prevA : names[0];
     selB.value = names.includes(prevB) ? prevB : (names[1] || names[0]);
     updateSplitHeaders();
+    updatePeerAwarenessNote();
   }
 
   function updateSplitHeaders() {
@@ -161,13 +162,19 @@
             (!state.replayMode && state.sessionId === s.session_id)
               ? "active"
               : "";
+          const awarenessTag =
+            s.config?.peer_awareness === "named_peer"
+              ? " · named-AI"
+              : s.config?.peer_awareness === "ai_peer"
+              ? " · AI-aware"
+              : "";
           return `
             <button class="session-item ${activeClass}" data-sid="${escapeHtml(s.session_id)}" type="button">
               <div class="session-item-top">
                 <span>${escapeHtml(s.session_id)}</span>
                 <span>${s.total_turns ?? 0}t</span>
               </div>
-              <div class="session-item-meta">${escapeHtml(models)} · ${escapeHtml(s.config?.output_language || "free")} · ${escapeHtml(s.config?.agency_mode || "pure")}</div>
+              <div class="session-item-meta">${escapeHtml(models)} · ${escapeHtml(s.config?.output_language || "free")}${awarenessTag} · ${escapeHtml(s.config?.agency_mode || "pure")}</div>
             </button>
           `;
         })
@@ -604,6 +611,25 @@
     }
   }
 
+  function updatePeerAwarenessNote() {
+    const mode = $("cfg-peer-awareness").value;
+    const isDe = $("cfg-language").value === "de";
+    const note = $("peer-awareness-note");
+    if (mode === "blind") {
+      note.textContent = "No peer disclosure — models are not told who they are talking to.";
+    } else if (mode === "ai_peer") {
+      note.textContent = isDe
+        ? 'Factual note: "Du unterhältst dich mit einem anderen KI-Sprachmodell, nicht mit einem Menschen."'
+        : 'Factual note: "You are conversing with another AI language model, not a human."';
+    } else {
+      const modelA = $("cfg-model-a").value || "ornith:9b";
+      const modelB = $("cfg-model-b").value || "gemma4:e4b";
+      note.textContent = isDe
+        ? `Each agent is told its own name/model and its peer's (${prettyName(modelA)} ↔ ${prettyName(modelB)}) in German.`
+        : `Each agent is told its own name/model and its peer's (${prettyName(modelA)} ↔ ${prettyName(modelB)}), not a human.`;
+    }
+  }
+
   function buildSessionConfigFromForm() {
     const modelA = $("cfg-model-a").value || "ornith:9b";
     const modelB = $("cfg-model-b").value || "gemma4:e4b";
@@ -617,6 +643,7 @@
     return {
       starter: $("cfg-starter").value,
       output_language: $("cfg-language").value,
+      peer_awareness: $("cfg-peer-awareness").value,
       initial_seed: initialSeedRaw || null,
       kickoff_mode: $("cfg-kickoff").value,
       agency_mode: $("cfg-agency").value,
@@ -692,7 +719,10 @@
     if ($("cfg-seed-preset").value in SEED_PRESETS) {
       applySeedPreset();
     }
+    updatePeerAwarenessNote();
   });
+
+  $("cfg-peer-awareness").addEventListener("change", updatePeerAwarenessNote);
 
   $("cfg-seed-preset").addEventListener("change", applySeedPreset);
 
@@ -704,8 +734,14 @@
         : "Zero tools or hints. Pure open-ended text conversation.";
   });
 
-  $("cfg-model-a").addEventListener("change", updateSplitHeaders);
-  $("cfg-model-b").addEventListener("change", updateSplitHeaders);
+  $("cfg-model-a").addEventListener("change", () => {
+    updateSplitHeaders();
+    updatePeerAwarenessNote();
+  });
+  $("cfg-model-b").addEventListener("change", () => {
+    updateSplitHeaders();
+    updatePeerAwarenessNote();
+  });
 
   $("view-stream-btn").addEventListener("click", () => {
     state.viewMode = "stream";
@@ -749,6 +785,7 @@
 
   // Boot
   populateModelDropdowns([]);
+  updatePeerAwarenessNote();
   refreshHealth();
   setInterval(refreshHealth, 4000);
   refreshSessionsList();

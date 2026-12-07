@@ -18,6 +18,12 @@ agency_mode: "pure"
 # Output language: "free" (no constraint), "en" (English), or "de" (Deutsch / German)
 output_language: "free"
 
+# Peer awareness:
+# - "blind": zero disclosure (models are not told who they are talking to)
+# - "ai_peer": minimal factual note that the peer is another AI language model, not a human
+# - "named_peer": factual note with each model's own name/model and its peer's name/model
+peer_awareness: "blind"
+
 # Memory strategy tuned for 32 GB unified RAM:
 # - "warm": keep_alive="15m" (avoids ~12s reload delay between turns when RAM allows)
 # - "swap": keep_alive=0 (unloads each model after its turn for minimal RAM usage)

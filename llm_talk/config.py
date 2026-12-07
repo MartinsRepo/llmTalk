@@ -11,11 +11,54 @@ KickoffMode = Literal["pure_unseeded", "raw_continuation"]
 AgencyMode = Literal["pure", "voluntary"]
 MemoryMode = Literal["warm", "swap"]
 OutputLanguage = Literal["free", "en", "de"]
+PeerAwareness = Literal["blind", "ai_peer", "named_peer"]
 
 LANGUAGE_SYSTEM_DIRECTIVES: dict[str, str] = {
     "en": "Respond only in English.",
     "de": "Antworte ausschließlich auf Deutsch.",
 }
+
+
+def build_peer_awareness_directive(
+    mode: PeerAwareness,
+    self_agent: "AgentConfig",
+    peers: list["AgentConfig"] | None = None,
+    *,
+    output_language: OutputLanguage = "free",
+) -> Optional[str]:
+    """Return a minimal, non-directive factual note about peer identity, or None if blind."""
+    if mode == "blind":
+        return None
+
+    is_de = output_language == "de"
+    peer_list = list(peers or [])
+
+    if mode == "named_peer" and peer_list:
+        if len(peer_list) == 1:
+            peer = peer_list[0]
+            if is_de:
+                return (
+                    f"Du bist {self_agent.name} ({self_agent.model}) und unterhältst dich mit "
+                    f"einem anderen KI-Sprachmodell: {peer.name} ({peer.model}), nicht mit einem Menschen."
+                )
+            return (
+                f"You are {self_agent.name} ({self_agent.model}), conversing with another "
+                f"AI language model: {peer.name} ({peer.model}), not a human."
+            )
+        formatted_peers = ", ".join(f"{p.name} ({p.model})" for p in peer_list)
+        if is_de:
+            return (
+                f"Du bist {self_agent.name} ({self_agent.model}) und unterhältst dich mit "
+                f"anderen KI-Sprachmodellen ({formatted_peers}), nicht mit Menschen."
+            )
+        return (
+            f"You are {self_agent.name} ({self_agent.model}), conversing with other "
+            f"AI language models ({formatted_peers}), not humans."
+        )
+
+    if is_de:
+        return "Du unterhältst dich mit einem anderen KI-Sprachmodell, nicht mit einem Menschen."
+    return "You are conversing with another AI language model, not a human."
 
 
 class AgentConfig(BaseModel):
@@ -74,6 +117,7 @@ class SessionConfig(BaseModel):
     agency_mode: AgencyMode = Field(default="pure")
     memory_mode: MemoryMode = Field(default="warm")
     output_language: OutputLanguage = Field(default="free")
+    peer_awareness: PeerAwareness = Field(default="blind")
     # Optional Turn-0 opening spark (None/empty = 100% pure unseeded, zero user words)
     initial_seed: Optional[str] = Field(default=None)
     max_turns: Optional[int] = Field(default=None, ge=1)

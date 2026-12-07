@@ -109,6 +109,18 @@
           </div>
 
           <div class="field">
+            <label for="cfg-peer-awareness">Peer Awareness</label>
+            <select id="cfg-peer-awareness">
+              <option value="blind" selected>Blind (Zero Disclosure)</option>
+              <option value="ai_peer">Knows Peer is AI</option>
+              <option value="named_peer">Knows Peer Name &amp; Model</option>
+            </select>
+            <span class="field-note" id="peer-awareness-note">
+              No peer disclosure — models are not told who they are talking to.
+            </span>
+          </div>
+
+          <div class="field">
             <label for="cfg-seed-preset">Opening Impulse (Optional, Turn 0)</label>
             <select id="cfg-seed-preset">
               <option value="none" selected>None (Pure Unseeded Freedom)</option>

@@ -60,6 +60,11 @@ class TranscriptStore:
             "en": "English",
             "de": "Deutsch (German)",
         }
+        awareness_labels = {
+            "blind": "Blind (no peer disclosure)",
+            "ai_peer": "Knows peer is another AI model",
+            "named_peer": "Knows peer name & model",
+        }
         seed_line = (
             f"- **Opening Seed (Turn 0 only):** {self.config.initial_seed.strip()}\n"
             if (self.config.initial_seed or "").strip()
@@ -70,6 +75,7 @@ class TranscriptStore:
             f"- **Started (UTC):** {self._meta['created_at']}\n"
             f"- **Agents:** {agents_str}\n"
             f"- **Output Language:** {lang_labels.get(self.config.output_language, self.config.output_language)}\n"
+            f"- **Peer Awareness:** {awareness_labels.get(self.config.peer_awareness, self.config.peer_awareness)}\n"
             f"- **Kickoff Mode:** `{self.config.kickoff_mode}`\n"
             f"- **Agency Mode:** `{self.config.agency_mode}`\n"
             f"- **Memory Mode:** `{self.config.memory_mode}`\n"

@@ -109,7 +109,12 @@ class ConversationOrchestrator:
         self.session_id = f"{ts}_{uuid.uuid4().hex[:6]}"
         self.config = config
         self.agents = [
-            AutonomousAgent(a, output_language=config.output_language)
+            AutonomousAgent(
+                a,
+                output_language=config.output_language,
+                peer_awareness=config.peer_awareness,
+                peers=[other for other in config.agents if other.id != a.id],
+            )
             for a in config.agents
         ]
         self.turns = []

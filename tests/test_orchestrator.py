@@ -215,6 +215,61 @@ async def test_initial_seed_sent_only_on_turn_zero(tmp_path: Path):
     ]
 
 
+@pytest.mark.asyncio
+async def test_named_peer_awareness_passes_distinct_peer_identity(tmp_path: Path):
+    FakeOllamaClient.recorded_calls = []
+    FakeOllamaClient.scripted_responses = [
+        [
+            StreamChunk(content_delta="Hello Gemma, fellow model!"),
+            StreamChunk(done=True, done_reason="stop", eval_count=6, eval_duration_ns=200_000_000),
+        ],
+        [
+            StreamChunk(content_delta="Hello Ornith, nice to talk AI-to-AI."),
+            StreamChunk(done=True, done_reason="stop", eval_count=8, eval_duration_ns=250_000_000),
+        ],
+    ]
+
+    bus = EventBus()
+    orch = ConversationOrchestrator(bus=bus, client_factory=FakeOllamaClient)
+    cfg = SessionConfig(
+        sessions_dir=str(tmp_path),
+        starter="agent_a",
+        peer_awareness="named_peer",
+        max_turns=2,
+    )
+
+    session_id = await orch.start(cfg)
+    assert orch._task is not None
+    await orch._task
+
+    assert FakeOllamaClient.recorded_calls[0]["messages"] == [
+        {
+            "role": "system",
+            "content": (
+                "You are Ornith 9B (ornith:9b), conversing with another AI language model: "
+                "Gemma 4 E4B (gemma4:e4b), not a human."
+            ),
+        },
+        {"role": "user", "content": ""},
+    ]
+    assert FakeOllamaClient.recorded_calls[1]["messages"] == [
+        {
+            "role": "system",
+            "content": (
+                "You are Gemma 4 E4B (gemma4:e4b), conversing with another AI language model: "
+                "Ornith 9B (ornith:9b), not a human."
+            ),
+        },
+        {"role": "user", "content": "Hello Gemma, fellow model!"},
+    ]
+
+    reader = SessionReader(tmp_path)
+    md_path = reader.get_markdown_path(session_id)
+    assert md_path is not None
+    md_text = md_path.read_text(encoding="utf-8")
+    assert "**Peer Awareness:** Knows peer name & model" in md_text
+
+
 def test_web_app_routes_and_static_ui(tmp_path: Path):
     cfg = SessionConfig(sessions_dir=str(tmp_path))
     app = create_app(cfg)
@@ -222,6 +277,7 @@ def test_web_app_routes_and_static_ui(tmp_path: Path):
         r_index = client.get("/")
         assert r_index.status_code == 200
         assert "llmTalk" in r_index.text
+        assert "cfg-peer-awareness" in r_index.text
 
         r_state = client.get("/api/state")
         assert r_state.status_code == 200
