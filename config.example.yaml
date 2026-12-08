@@ -15,6 +15,11 @@ kickoff_mode: "pure_unseeded"
 # - "voluntary": exposes optional non-directive tools (stay_silent, end_conversation, write_private_note)
 agency_mode: "pure"
 
+# Optional read-only internet access (web_search & fetch_webpage, public URLs only):
+# Set LLMTALK_SEARXNG_URL env var if you prefer a self-hosted SearXNG backend over DuckDuckGo/Wikipedia.
+web_access: false
+max_tool_rounds_per_turn: 3
+
 # Output language: "free" (no constraint), "en" (English), or "de" (Deutsch / German)
 output_language: "free"
 

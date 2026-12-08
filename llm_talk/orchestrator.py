@@ -6,7 +6,7 @@ import re
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 from llm_talk.agent import AutonomousAgent
 from llm_talk.bus import EventBus
@@ -32,6 +32,7 @@ from llm_talk.events import (
 from llm_talk.ollama_client import OllamaClient
 from llm_talk.storage import TranscriptStore
 from llm_talk.tools import VOLUNTARY_AGENCY_TOOLS, execute_agency_tool
+from llm_talk.web_tools import WEB_ACCESS_TOOLS, WEB_TOOL_NAMES, execute_web_tool
 
 
 def _trigram_jaccard(text_a: str, text_b: str) -> float:
@@ -60,9 +61,11 @@ class ConversationOrchestrator:
         self,
         bus: EventBus,
         client_factory: type[OllamaClient] = OllamaClient,
+        web_tool_executor: Callable[[str, dict[str, Any] | None], Awaitable[ToolAction]] = execute_web_tool,
     ) -> None:
         self.bus = bus
         self._client_factory = client_factory
+        self._web_tool_executor = web_tool_executor
 
         self.status: SessionStatus = "idle"
         self.session_id: Optional[str] = None
@@ -365,7 +368,12 @@ class ConversationOrchestrator:
         assert self.session_id is not None
 
         config = self.config
-        tools = VOLUNTARY_AGENCY_TOOLS if config.agency_mode == "voluntary" else None
+        tool_defs: list[dict[str, Any]] = []
+        if config.agency_mode == "voluntary":
+            tool_defs.extend(VOLUNTARY_AGENCY_TOOLS)
+        if config.web_access:
+            tool_defs.extend(WEB_ACCESS_TOOLS)
+        tools = tool_defs or None
 
         self._active_turn = {
             "turn_index": turn_index,
@@ -428,17 +436,39 @@ class ConversationOrchestrator:
                 reset_active_buffers=True,
             )
 
-        # Process any voluntary agency tool calls
+        # Process any voluntary agency or web access tool calls in a bounded multi-round loop
         tool_actions: list[ToolAction] = []
         stayed_silent = False
         ended_conversation = False
         end_reason: Optional[str] = None
-        tool_results_for_history: list[tuple[str, str]] = []
-        only_private_notes = False
 
-        if result["raw_tool_calls"]:
+        all_thinking_parts: list[str] = [result["thinking"]] if result["thinking"] else []
+        all_content_parts: list[str] = [result["content"]] if result["content"] else []
+        prompt_tokens = result["prompt_tokens"]
+        eval_tokens = result["eval_tokens"]
+        load_ms = result["load_ms"]
+        eval_ms = result["eval_ms"]
+        total_ms = result["total_ms"]
+        done_reason = result["done_reason"]
+
+        # Record Turn-0 seed (if used) once before recording this agent's turn(s)
+        if is_kickoff and seed_text:
+            agent.receive_utterance(seed_text)
+
+        current = result
+        max_rounds = config.max_tool_rounds_per_turn
+
+        for round_idx in range(max_rounds + 1):
+            raw_calls = current["raw_tool_calls"]
+            if not raw_calls:
+                agent.record_self_turn(content=current["content"])
+                break
+
+            round_results: list[tuple[str, str]] = []
             only_private_notes = True
-            for tc in result["raw_tool_calls"]:
+            has_web_call = False
+
+            for tc in raw_calls:
                 fn = tc.get("function") or {}
                 t_name = str(fn.get("name") or "")
                 t_args = fn.get("arguments")
@@ -450,9 +480,27 @@ class ConversationOrchestrator:
                     except Exception:
                         t_args = {"raw": t_args}
 
-                action = execute_agency_tool(t_name, t_args)
+                if t_name in WEB_TOOL_NAMES and config.web_access:
+                    await self._set_phase(turn_index, agent, "searching")
+                    action = await self._web_tool_executor(t_name, t_args)
+                    has_web_call = True
+                    only_private_notes = False
+                else:
+                    action = execute_agency_tool(t_name, t_args)
+                    if action.tool_name == "write_private_note":
+                        agent.add_private_note(str(action.arguments.get("note", "")))
+                    elif action.tool_name == "stay_silent":
+                        stayed_silent = True
+                        only_private_notes = False
+                    elif action.tool_name == "end_conversation":
+                        ended_conversation = True
+                        end_reason = str(action.arguments.get("reason", "")).strip() or None
+                        only_private_notes = False
+                    else:
+                        only_private_notes = False
+
                 tool_actions.append(action)
-                tool_results_for_history.append((action.tool_name, action.result))
+                round_results.append((action.tool_name, action.result))
 
                 if self._active_turn is not None:
                     self._active_turn["tool_actions"].append(action.model_dump(mode="json"))
@@ -465,79 +513,60 @@ class ConversationOrchestrator:
                     )
                 )
 
-                if action.tool_name == "write_private_note":
-                    agent.add_private_note(str(action.arguments.get("note", "")))
-                elif action.tool_name == "stay_silent":
-                    stayed_silent = True
-                    only_private_notes = False
-                elif action.tool_name == "end_conversation":
-                    ended_conversation = True
-                    end_reason = str(action.arguments.get("reason", "")).strip() or None
-                    only_private_notes = False
-                else:
-                    only_private_notes = False
+            agent.record_self_turn(
+                content=current["content"],
+                tool_calls=raw_calls,
+                tool_results=round_results,
+            )
 
-        # Record Turn-0 seed (if used) and self turn into agent's own perspective history
-        if is_kickoff and seed_text:
-            agent.receive_utterance(seed_text)
-        agent.record_self_turn(
-            content=result["content"],
-            tool_calls=result["raw_tool_calls"] or None,
-            tool_results=tool_results_for_history or None,
-        )
+            should_continue = (
+                not stayed_silent
+                and not ended_conversation
+                and round_idx < max_rounds
+                and (has_web_call or (only_private_notes and not current["content"].strip()))
+            )
+            if not should_continue:
+                break
 
-        # If the agent ONLY wrote a private note without speaking yet, give it one continuation step
-        # so it can still choose to speak, stay silent, or end after jotting its private note.
-        if only_private_notes and not result["content"].strip():
+            # On the final continuation round, disable tools so the agent produces a spoken reply
+            next_tools = tools if (round_idx + 1) < max_rounds else None
             followup_messages = agent.build_wire_messages(allow_tool_continuation=True)
-            followup = await self._stream_chat_once(
+            wire_messages = followup_messages
+
+            if all_content_parts and self._active_turn is not None:
+                self._active_turn["content"] += "\n\n"
+                await self._emit(
+                    ContentDeltaEvent(
+                        session_id=self.session_id,
+                        turn_index=turn_index,
+                        agent_id=agent.id,
+                        delta="\n\n",
+                    )
+                )
+
+            current = await self._stream_chat_once(
                 client=client,
                 agent=agent,
                 turn_index=turn_index,
                 wire_messages=followup_messages,
-                tools=tools,
+                tools=next_tools,
                 keep_alive=config.keep_alive,
             )
-            result["content"] = followup["content"]
-            if followup["thinking"]:
-                sep = "\n\n" if result["thinking"] else ""
-                result["thinking"] = f"{result['thinking']}{sep}{followup['thinking']}"
-            result["eval_tokens"] += followup["eval_tokens"]
-            result["eval_ms"] += followup["eval_ms"]
-            result["total_ms"] += followup["total_ms"]
-            result["done_reason"] = followup["done_reason"]
-            wire_messages = followup_messages
+            if current["thinking"]:
+                all_thinking_parts.append(current["thinking"])
+            if current["content"]:
+                all_content_parts.append(current["content"])
+            prompt_tokens = current["prompt_tokens"] or prompt_tokens
+            eval_tokens += current["eval_tokens"]
+            load_ms += current["load_ms"]
+            eval_ms += current["eval_ms"]
+            total_ms += current["total_ms"]
+            done_reason = current["done_reason"]
 
-            if followup["raw_tool_calls"]:
-                extra_results: list[tuple[str, str]] = []
-                for tc in followup["raw_tool_calls"]:
-                    fn = tc.get("function") or {}
-                    action = execute_agency_tool(str(fn.get("name") or ""), fn.get("arguments"))
-                    tool_actions.append(action)
-                    extra_results.append((action.tool_name, action.result))
-                    await self._emit(
-                        ToolActionEvent(
-                            session_id=self.session_id,
-                            turn_index=turn_index,
-                            agent_id=agent.id,
-                            action=action,
-                        )
-                    )
-                    if action.tool_name == "stay_silent":
-                        stayed_silent = True
-                    elif action.tool_name == "end_conversation":
-                        ended_conversation = True
-                        end_reason = str(action.arguments.get("reason", "")).strip() or None
-                agent.record_self_turn(
-                    content=followup["content"],
-                    tool_calls=followup["raw_tool_calls"],
-                    tool_results=extra_results,
-                )
-            elif followup["content"].strip():
-                agent.record_self_turn(content=followup["content"])
-
-        eval_sec = result["eval_ms"] / 1000.0 if result["eval_ms"] > 0 else 0.0
-        tok_per_sec = (result["eval_tokens"] / eval_sec) if eval_sec > 0 else 0.0
+        final_content = "\n\n".join(p for p in all_content_parts if p)
+        final_thinking = "\n\n".join(p for p in all_thinking_parts if p)
+        eval_sec = eval_ms / 1000.0 if eval_ms > 0 else 0.0
+        tok_per_sec = (eval_tokens / eval_sec) if eval_sec > 0 else 0.0
 
         return TurnRecord(
             turn_index=turn_index,
@@ -545,19 +574,19 @@ class ConversationOrchestrator:
             agent_name=agent.name,
             model=agent.model,
             color=agent.config.color,
-            content=result["content"],
-            thinking=result["thinking"],
+            content=final_content,
+            thinking=final_thinking,
             tool_actions=tool_actions,
             stayed_silent=stayed_silent,
             ended_conversation=ended_conversation,
             end_reason=end_reason,
             kickoff_fallback_used=fallback_used,
-            done_reason=result["done_reason"],
-            prompt_tokens=result["prompt_tokens"],
-            eval_tokens=result["eval_tokens"],
-            load_ms=result["load_ms"],
-            eval_ms=result["eval_ms"],
-            total_ms=result["total_ms"],
+            done_reason=done_reason,
+            prompt_tokens=prompt_tokens,
+            eval_tokens=eval_tokens,
+            load_ms=load_ms,
+            eval_ms=eval_ms,
+            total_ms=total_ms,
             tokens_per_sec=tok_per_sec,
             wire_messages=wire_messages,
         )

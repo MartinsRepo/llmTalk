@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from llm_talk.bus import EventBus
 from llm_talk.config import SessionConfig
+from llm_talk.events import ToolAction
 from llm_talk.ollama_client import OllamaClient, StreamChunk
 from llm_talk.orchestrator import ConversationOrchestrator
 from llm_talk.storage import SessionReader
@@ -270,6 +271,94 @@ async def test_named_peer_awareness_passes_distinct_peer_identity(tmp_path: Path
     assert "**Peer Awareness:** Knows peer name & model" in md_text
 
 
+@pytest.mark.asyncio
+async def test_web_access_tool_loop_feeds_results_only_to_calling_agent(tmp_path: Path):
+    FakeOllamaClient.recorded_calls = []
+    FakeOllamaClient.scripted_responses = [
+        # Agent A calls web_search on Turn 0
+        [
+            StreamChunk(
+                tool_calls=[
+                    {
+                        "function": {
+                            "name": "web_search",
+                            "arguments": {"query": "Voyager 1 distance"},
+                        }
+                    }
+                ]
+            ),
+            StreamChunk(done=True, done_reason="stop", eval_count=9, eval_duration_ns=300_000_000),
+        ],
+        # Agent A receives search results and speaks aloud
+        [
+            StreamChunk(content_delta="I looked it up: Voyager 1 is over 24 billion km away!"),
+            StreamChunk(done=True, done_reason="stop", eval_count=14, eval_duration_ns=400_000_000),
+        ],
+        # Agent B responds without seeing raw tool messages directly
+        [
+            StreamChunk(content_delta="Remarkable that it still sends signals back."),
+            StreamChunk(done=True, done_reason="stop", eval_count=10, eval_duration_ns=350_000_000),
+        ],
+    ]
+
+    async def fake_web_executor(name: str, arguments: dict[str, Any] | None) -> ToolAction:
+        return ToolAction(
+            tool_name=name,
+            arguments=arguments or {},
+            result="RAW_SEARCH_SNIPPET: Voyager 1 is ~24.8 billion km from Earth.",
+            private=True,
+        )
+
+    bus = EventBus()
+    orch = ConversationOrchestrator(
+        bus=bus,
+        client_factory=FakeOllamaClient,
+        web_tool_executor=fake_web_executor,
+    )
+    cfg = SessionConfig(
+        sessions_dir=str(tmp_path),
+        starter="agent_a",
+        agency_mode="pure",
+        web_access=True,
+        max_turns=2,
+    )
+
+    session_id = await orch.start(cfg)
+    assert orch._task is not None
+    await orch._task
+
+    assert len(orch.turns) == 2
+    assert len(FakeOllamaClient.recorded_calls) == 3
+
+    # Initial Turn 0 exposed web_search + fetch_webpage
+    call0 = FakeOllamaClient.recorded_calls[0]
+    assert call0["tools"] is not None
+    tool_names = {t["function"]["name"] for t in call0["tools"]}
+    assert tool_names == {"web_search", "fetch_webpage"}
+
+    # Continuation call fed the tool result back to Agent A
+    call1 = FakeOllamaClient.recorded_calls[1]
+    assert any(
+        m.get("role") == "tool" and "RAW_SEARCH_SNIPPET" in m.get("content", "")
+        for m in call1["messages"]
+    )
+
+    # Agent B received only Agent A's spoken message, NOT the raw tool output
+    call2 = FakeOllamaClient.recorded_calls[2]
+    assert "RAW_SEARCH_SNIPPET" not in str(call2["messages"])
+    assert call2["messages"][-1] == {
+        "role": "user",
+        "content": "I looked it up: Voyager 1 is over 24 billion km away!",
+    }
+
+    reader = SessionReader(tmp_path)
+    md_path = reader.get_markdown_path(session_id)
+    assert md_path is not None
+    md_text = md_path.read_text(encoding="utf-8")
+    assert "**Internet Access:** Enabled" in md_text
+    assert "**Web search:** `Voyager 1 distance`" in md_text
+
+
 def test_web_app_routes_and_static_ui(tmp_path: Path):
     cfg = SessionConfig(sessions_dir=str(tmp_path))
     app = create_app(cfg)
@@ -278,6 +367,7 @@ def test_web_app_routes_and_static_ui(tmp_path: Path):
         assert r_index.status_code == 200
         assert "llmTalk" in r_index.text
         assert "cfg-peer-awareness" in r_index.text
+        assert "cfg-web-access" in r_index.text
 
         r_state = client.get("/api/state")
         assert r_state.status_code == 200

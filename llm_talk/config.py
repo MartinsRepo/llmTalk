@@ -115,6 +115,8 @@ class SessionConfig(BaseModel):
     starter: str = Field(default="random")
     kickoff_mode: KickoffMode = Field(default="pure_unseeded")
     agency_mode: AgencyMode = Field(default="pure")
+    web_access: bool = Field(default=False)
+    max_tool_rounds_per_turn: int = Field(default=3, ge=1, le=8)
     memory_mode: MemoryMode = Field(default="warm")
     output_language: OutputLanguage = Field(default="free")
     peer_awareness: PeerAwareness = Field(default="blind")

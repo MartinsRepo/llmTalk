@@ -143,6 +143,11 @@ def main() -> None:
         default=None,
         help="Whether agents are told they are talking to another AI model",
     )
+    run_p.add_argument(
+        "--web-access",
+        action="store_true",
+        help="Enable read-only internet access tools (web_search, fetch_webpage)",
+    )
     run_p.add_argument("--seed", type=str, default=None, help="Optional Turn-0 opening seed")
     run_p.add_argument("--no-thinking", action="store_true", help="Hide private thinking output")
 
@@ -166,6 +171,8 @@ def main() -> None:
             config.output_language = args.language
         if args.peer_awareness is not None:
             config.peer_awareness = args.peer_awareness
+        if args.web_access:
+            config.web_access = True
         if args.seed is not None:
             config.initial_seed = args.seed
         sys.exit(asyncio.run(_cmd_run(config, show_thinking=not args.no_thinking)))

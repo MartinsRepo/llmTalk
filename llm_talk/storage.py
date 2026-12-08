@@ -78,6 +78,7 @@ class TranscriptStore:
             f"- **Peer Awareness:** {awareness_labels.get(self.config.peer_awareness, self.config.peer_awareness)}\n"
             f"- **Kickoff Mode:** `{self.config.kickoff_mode}`\n"
             f"- **Agency Mode:** `{self.config.agency_mode}`\n"
+            f"- **Internet Access:** {'Enabled (`web_search`, `fetch_webpage`)' if self.config.web_access else 'Disabled (offline)'}\n"
             f"- **Memory Mode:** `{self.config.memory_mode}`\n"
             f"{seed_line}\n"
             f"---\n\n"
@@ -123,9 +124,24 @@ class TranscriptStore:
 
         if turn.tool_actions:
             for action in turn.tool_actions:
-                tag = "Private agency action" if action.private else "Agency action"
-                args_str = json.dumps(action.arguments, ensure_ascii=False)
-                lines.append(f"> **{tag}:** `{action.tool_name}({args_str})`\n\n")
+                if action.tool_name == "web_search":
+                    q = action.arguments.get("query", "")
+                    lines.append(f"> **Web search:** `{q}`\n\n")
+                    if action.result.strip():
+                        lines.append("<details>\n<summary>Search results (visible only to calling agent)</summary>\n\n")
+                        lines.append(action.result.strip() + "\n\n")
+                        lines.append("</details>\n\n")
+                elif action.tool_name == "fetch_webpage":
+                    u = action.arguments.get("url", "")
+                    lines.append(f"> **Fetched webpage:** `{u}`\n\n")
+                    if action.result.strip():
+                        lines.append("<details>\n<summary>Fetched page text (visible only to calling agent)</summary>\n\n")
+                        lines.append(action.result.strip() + "\n\n")
+                        lines.append("</details>\n\n")
+                else:
+                    tag = "Private agency action" if action.private else "Agency action"
+                    args_str = json.dumps(action.arguments, ensure_ascii=False)
+                    lines.append(f"> **{tag}:** `{action.tool_name}({args_str})`\n\n")
 
         if turn.stayed_silent and not turn.content.strip():
             lines.append("*[Agent chose to stay silent on this turn]*\n\n")

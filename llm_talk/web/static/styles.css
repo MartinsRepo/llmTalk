@@ -729,6 +729,42 @@ html, body {
   color: #fde68a;
 }
 
+/* Web Access Tool Drawers */
+.web-tool-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.web-tool-box {
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px dashed rgba(56, 189, 248, 0.32);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.web-tool-box summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #7dd3fc;
+  user-select: none;
+  word-break: break-word;
+}
+
+.web-tool-body {
+  margin-top: 7px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: #cbd5e1;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
 /* Spoken Content */
 .turn-content {
   font-size: 14px;
@@ -817,6 +853,7 @@ html, body {
 
 .phase-dot.loading { background: var(--amber); animation: pulse 1s infinite; }
 .phase-dot.thinking { background: #fbbf24; animation: pulse 1s infinite; }
+.phase-dot.searching { background: #38bdf8; animation: pulse 0.9s infinite; }
 .phase-dot.speaking { background: var(--green); animation: pulse 0.9s infinite; }
 
 .mono { font-family: var(--mono); }

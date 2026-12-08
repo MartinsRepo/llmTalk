@@ -168,13 +168,14 @@
               : s.config?.peer_awareness === "ai_peer"
               ? " · AI-aware"
               : "";
+          const webTag = s.config?.web_access ? " · web" : "";
           return `
             <button class="session-item ${activeClass}" data-sid="${escapeHtml(s.session_id)}" type="button">
               <div class="session-item-top">
                 <span>${escapeHtml(s.session_id)}</span>
                 <span>${s.total_turns ?? 0}t</span>
               </div>
-              <div class="session-item-meta">${escapeHtml(models)} · ${escapeHtml(s.config?.output_language || "free")}${awarenessTag} · ${escapeHtml(s.config?.agency_mode || "pure")}</div>
+              <div class="session-item-meta">${escapeHtml(models)} · ${escapeHtml(s.config?.output_language || "free")}${awarenessTag}${webTag} · ${escapeHtml(s.config?.agency_mode || "pure")}</div>
             </button>
           `;
         })
@@ -276,6 +277,8 @@
         text.textContent = `Loading ${state.activeTurn.model} into RAM…`;
       } else if (state.activePhase === "thinking") {
         text.textContent = `${who} is thinking privately…`;
+      } else if (state.activePhase === "searching") {
+        text.textContent = `${who} is searching the web…`;
       } else if (state.activePhase === "speaking") {
         text.textContent = `${who} is speaking…`;
       } else {
@@ -312,8 +315,32 @@
       : "";
 
     const actions = turn.tool_actions || [];
-    const actionsHtml = actions.length
-      ? `<div class="agency-badges">${actions
+    const webActions = actions.filter(
+      (a) => a.tool_name === "web_search" || a.tool_name === "fetch_webpage"
+    );
+    const agencyActions = actions.filter(
+      (a) => a.tool_name !== "web_search" && a.tool_name !== "fetch_webpage"
+    );
+
+    const webActionsHtml = webActions.length
+      ? `<div class="web-tool-list">${webActions
+          .map((a) => {
+            const summaryLabel =
+              a.tool_name === "web_search"
+                ? `🌐 Web Search: "${a.arguments?.query || ""}"`
+                : `🌐 Fetched Webpage: ${a.arguments?.url || ""}`;
+            return `
+              <details class="web-tool-box">
+                <summary>${escapeHtml(summaryLabel)}</summary>
+                <div class="web-tool-body">${escapeHtml(a.result || "(no output)")}</div>
+              </details>
+            `;
+          })
+          .join("")}</div>`
+      : "";
+
+    const actionsHtml = agencyActions.length
+      ? `<div class="agency-badges">${agencyActions
           .map((a) => {
             const cls = a.private ? "agency-badge private" : "agency-badge";
             const label =
@@ -369,6 +396,7 @@
             <div class="turn-meta">${statsHtml}</div>
           </div>
           ${thinkingHtml}
+          ${webActionsHtml}
           ${actionsHtml}
           <div class="turn-content">${bodyHtml}</div>
         </article>
@@ -647,6 +675,7 @@
       initial_seed: initialSeedRaw || null,
       kickoff_mode: $("cfg-kickoff").value,
       agency_mode: $("cfg-agency").value,
+      web_access: $("cfg-web-access").checked,
       memory_mode: $("cfg-memory").value,
       max_turns: maxTurns,
       loop_detection: $("cfg-loop-detect").checked,
@@ -732,6 +761,13 @@
       val === "voluntary"
         ? "Agents may optionally stay silent, save private notes, or end the session."
         : "Zero tools or hints. Pure open-ended text conversation.";
+  });
+
+  $("cfg-web-access").addEventListener("change", () => {
+    const enabled = $("cfg-web-access").checked;
+    $("web-access-note").textContent = enabled
+      ? "Enabled — agents can call read-only web_search & fetch_webpage (public URLs only)."
+      : "Offline — models rely only on their own weights.";
   });
 
   $("cfg-model-a").addEventListener("change", () => {

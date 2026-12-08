@@ -11,7 +11,7 @@ def utc_now_iso() -> str:
 
 
 SessionStatus = Literal["idle", "running", "paused", "stopped"]
-AgentPhase = Literal["idle", "loading", "thinking", "speaking"]
+AgentPhase = Literal["idle", "loading", "thinking", "searching", "speaking"]
 
 
 class ToolAction(BaseModel):
