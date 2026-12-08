@@ -259,6 +259,10 @@
     const totalTokens = turns.reduce((acc, t) => acc + (t.eval_tokens || 0), 0);
     $("stat-turns").textContent = `${turns.length} ${turns.length === 1 ? "turn" : "turns"}`;
     $("stat-tokens").textContent = `${totalTokens.toLocaleString()} tokens`;
+    const btnPrint = $("btn-print");
+    if (btnPrint) {
+      btnPrint.disabled = turns.length === 0 && (state.replayMode || !state.activeTurn);
+    }
 
     const dot = $("phase-indicator");
     const text = $("phase-text");
@@ -802,6 +806,54 @@
       el.open = state.showThoughts;
     });
   });
+
+  const ORIGINAL_TITLE = document.title;
+
+  function preparePrintView() {
+    const cfg = state.replayMode ? state.replayData?.meta?.config : state.config;
+    const sid = state.replayMode ? state.replayData?.meta?.session_id : state.sessionId;
+    const turns = state.replayMode ? (state.replayData?.turns || []) : state.turns;
+    const agents = (cfg?.agents || []).map((a) => `${a.name} (${a.model})`).join(" ↔ ");
+    const lang = cfg?.output_language || "free";
+    const awareness = cfg?.peer_awareness || "blind";
+    const agency = cfg?.agency_mode || "pure";
+    const web = cfg?.web_access ? "enabled" : "offline";
+    const stamp = new Date().toLocaleString();
+
+    const headerEl = $("print-header");
+    if (headerEl) {
+      headerEl.innerHTML = `
+        <h1>llmTalk — Autonomous Agent Conversation</h1>
+        <div class="print-header-meta">
+          ${sid ? `<strong>Session:</strong> ${escapeHtml(sid)} · ` : ""}
+          ${agents ? `<strong>Agents:</strong> ${escapeHtml(agents)}<br />` : ""}
+          <strong>Turns:</strong> ${turns.length} ·
+          <strong>Language:</strong> ${escapeHtml(lang)} ·
+          <strong>Peer Awareness:</strong> ${escapeHtml(awareness)} ·
+          <strong>Agency:</strong> ${escapeHtml(agency)} ·
+          <strong>Internet:</strong> ${escapeHtml(web)} ·
+          <strong>Printed:</strong> ${escapeHtml(stamp)}
+        </div>
+      `;
+    }
+    if (sid) {
+      document.title = `llmTalk_${sid}`;
+    }
+  }
+
+  function restoreAfterPrint() {
+    document.title = ORIGINAL_TITLE;
+  }
+
+  function triggerPrint() {
+    preparePrintView();
+    window.print();
+  }
+
+  $("btn-print").addEventListener("click", triggerPrint);
+  $("replay-print-btn").addEventListener("click", triggerPrint);
+  window.addEventListener("beforeprint", preparePrintView);
+  window.addEventListener("afterprint", restoreAfterPrint);
 
   // Wire modal close
   const closeModal = () => $("wire-modal").classList.add("hidden");

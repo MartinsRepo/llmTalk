@@ -38,6 +38,9 @@
           <input id="toggle-thoughts" type="checkbox" checked />
           <span>Thoughts</span>
         </label>
+        <button id="btn-print" class="btn btn-secondary btn-sm" type="button" title="Print conversation or save as PDF" disabled>
+          🖨 Print / PDF
+        </button>
       </div>
     </header>
 
@@ -227,10 +230,14 @@
             <span id="replay-session-id"></span>
           </div>
           <div class="replay-actions">
+            <button id="replay-print-btn" class="btn btn-secondary btn-sm" type="button">🖨 Print / PDF</button>
             <a id="replay-download-md" class="btn btn-secondary btn-sm" href="#" download>⬇ Markdown</a>
             <button id="btn-return-live" class="btn btn-primary btn-sm" type="button">Return to Live</button>
           </div>
         </div>
+
+        <!-- Print-only Session Header -->
+        <div id="print-header" class="print-header"></div>
 
         <!-- Warning / Error Toast Area -->
         <div id="alerts-area" class="alerts-area"></div>

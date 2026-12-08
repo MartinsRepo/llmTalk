@@ -368,6 +368,7 @@ def test_web_app_routes_and_static_ui(tmp_path: Path):
         assert "llmTalk" in r_index.text
         assert "cfg-peer-awareness" in r_index.text
         assert "cfg-web-access" in r_index.text
+        assert "btn-print" in r_index.text
 
         r_state = client.get("/api/state")
         assert r_state.status_code == 200
